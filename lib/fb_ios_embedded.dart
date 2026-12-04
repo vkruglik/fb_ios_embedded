@@ -19,13 +19,14 @@
 ///    `intl/fbintl.conf` are rewritten on each start with absolute paths to
 ///    the frameworks.
 ///
-/// 3. **ICU through symlinks and chdir.** On Darwin, Firebird loads ICU by the
-///    *relative* path `lib/libicuuc.<maj>.<min>.dylib`
-///    (`src/common/unicode_util.cpp`): `dlopen` without a search, relative to
-///    the current directory of the process. The plugin creates `$FIREBIRD/lib/`
-///    with symlinks to `ICU*.framework/ICU*` in the bundle and does
-///    `chdir($FIREBIRD)`. If that ever fails on a device, the fallback is
-///    described in the build kit README (a patch to unicode_util.cpp).
+/// 3. **ICU through symlinks.** The plugin creates `$FIREBIRD/lib/` with
+///    symlinks to `ICU*.framework/ICU*` in the bundle. Stock Firebird on
+///    Darwin loads ICU by the *relative* path `lib/libicuuc.<maj>.<min>.dylib`
+///    (`src/common/unicode_util.cpp`), which only a development build may
+///    `dlopen()`; an app signed for distribution (TestFlight, App Store) gets
+///    "Could not find acceptable ICU library". The engine from the build kit
+///    (patch 0004, release 0.3.1) loads `$FIREBIRD/lib/…` by an absolute path.
+///    The `chdir($FIREBIRD)` is kept for engines built before that patch.
 ///
 /// 4. **Data is redeployed when the bundle changes** (an app update or
 ///    reinstall): the `.deployed_from` marker stores the bundle path.

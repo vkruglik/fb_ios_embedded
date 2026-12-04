@@ -30,7 +30,7 @@ firebird-ios-build/
 ├── ios-tools/ios-clang(++)      compiler wrappers for the cross phase
 ├── vcpkg-custom-triplets/       fb-arm64-ios, fb-arm64-ios-simulator
 ├── vcpkg-overlay-ports/icu/     the vcpkg port of ICU 71.1, adjusted for iOS
-└── patches/                     three patches to the Firebird sources
+└── patches/                     four patches to the Firebird sources
 ```
 
 ## Requirements
@@ -107,6 +107,7 @@ Each row is a real stop of the build or of the device test, with the fix.
 | `mac_utils.m` uses `SecTaskCreateFromSelf` / `SecTaskCopyValueForEntitlement`, absent from the iOS SDK | `patches/0001`: on iOS `isSandboxed()` returns `true` |
 | `system()` is unavailable on iOS (`utl.cpp` EDIT in isql, replication archive commands, isql SHELL) | `patches/0002`: under `#ifdef IOS` the call fails instead (`IOS` is already known to Firebird) |
 | the libc++ of Xcode 27 reads `propagate_on_container_*` from `std::allocator_traits`, which Firebird's `PoolAllocator` specialisation did not declare | `patches/0003`: the members with standard defaults |
+| on Darwin Firebird opens ICU with `dlopen("lib/libicuuc.<ver>.dylib")` relative to the working directory; an app signed for distribution (TestFlight, App Store: no `get-task-allow`) may not load a relative path, and attach fails with "Could not find acceptable ICU library" (a development build works) | `patches/0004`: on iOS the path is made absolute under the Firebird root, `$FIREBIRD/lib/…` |
 | on Darwin, `configure.ac` adds the libc++ of the *macOS* vcpkg triplet to all phases | `make.ios.arm64` filters these flags out of `AC_CFLAGS/AC_CXXFLAGS/AC_LDFLAGS`; the iOS SDK libc++ is used |
 | the cross phase takes its config header from `src/include/cross/<CROSS_CONFIG>`, which exists for Android only | the script generates `src/include/cross/ios.arm64` from the native `autoconfig.auto` |
 | vcpkg 2023-08 refuses package arguments in manifest mode, and `VCPKG_FEATURE_FLAGS=-manifests` no longer helps | vcpkg runs from outside the Firebird tree (classic mode) |
@@ -143,16 +144,18 @@ Typical stops on a new tag or Xcode:
 5. `platform MACOS` at step 5: the host compiler got into the cross phase;
    check `CC`/`CXX` in `gen/make.crossPlatform`.
 
-## ICU fallback
+## ICU path
 
 Firebird on Darwin opens ICU with `dlopen("lib/libicuuc.<ver>.dylib")`
-relative to the working directory (`src/common/unicode_util.cpp`). The
-plugin makes that work with symlinks and `chdir`, and it did on iOS 27. If
-some iOS version refuses it (the engine works, `UNICODE_CI` does not, and
-the device console shows `failed to load UC icu module`), patch
-`unicode_util.cpp`: for `TARGET_OS_IPHONE`, build absolute paths with
-`fb_utils::getPrefix(IConfigManager::DIR_LIB, …)`, as the `ANDROID` branch of
-the same file does.
+relative to the working directory (`src/common/unicode_util.cpp`). With the
+plugin's symlinks and `chdir` that works in a development build, but an app
+signed for distribution (TestFlight, App Store) may not `dlopen()` a relative
+path: attach fails with "Could not find acceptable ICU library" (found on
+iOS 27.2.1, TestFlight, 03.12.2026). `patches/0004` makes the path absolute
+under the Firebird root (`$FIREBIRD/lib/libicuuc.<ver>.dylib`), where the
+plugin keeps the symlinks to the ICU frameworks; the `chdir` stays harmless.
+`ib_util` was never affected: the engine already loads it by an absolute
+path.
 
 ## License
 

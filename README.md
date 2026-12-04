@@ -30,7 +30,7 @@ for a simulator slice.
 
 ```yaml
 dependencies:
-  fb_ios_embedded: ^0.3.0
+  fb_ios_embedded: ^0.3.1
   fbdb: ^1.8.1
 ```
 
@@ -75,7 +75,8 @@ Do not pass a host, port or password: embedded connections do not use them.
 
 `describeSetup()` returns a diagnostic snapshot: the bundle path, the
 embedded frameworks, the contents of the Firebird root directory and the
-client library path. The [example](example/) app shows it with its "Paths"
+client library path. The [example](https://github.com/vkruglik/fb_ios_embedded/tree/main/example)
+app shows it with its "Paths"
 button.
 
 ## How it works
@@ -125,19 +126,21 @@ data set (`ICU_DATA_FILTER_FILE`); that is not done here.
 ## Building the binaries
 
 The binaries in this package are built by the script in
-[`firebird-ios-build/`](firebird-ios-build/README.md) of the repository,
+[`firebird-ios-build/`](https://github.com/vkruglik/fb_ios_embedded/blob/main/firebird-ios-build/README.md)
+of the repository,
 from the unmodified Firebird `v5.0.4` sources plus three small patches. The
 same script builds the simulator slice (`FB_IOS_SIM=1`) and other `5.0.x`
 tags.
 
 ## License
 
-The package's own code is MIT-licensed (see [`LICENSE`](LICENSE)). The
+The package's own code is MIT-licensed (see
+[`LICENSE`](https://github.com/vkruglik/fb_ios_embedded/blob/main/LICENSE)). The
 bundled Firebird and ICU binaries remain under their own licenses
 (InterBase Public License 1.0, Initial Developer's Public License 1.0,
 Unicode License and others): see
-[`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md) and
-[`licenses/`](licenses/).
+[`THIRD_PARTY_NOTICES.md`](https://github.com/vkruglik/fb_ios_embedded/blob/main/THIRD_PARTY_NOTICES.md)
+and [`licenses/`](https://github.com/vkruglik/fb_ios_embedded/tree/main/licenses).
 
 Firebird is a registered trademark of the Firebird Foundation. This project
 is not affiliated with or endorsed by the Firebird Project.

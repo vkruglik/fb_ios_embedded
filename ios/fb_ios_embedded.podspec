@@ -1,6 +1,6 @@
 Pod::Spec.new do |s|
   s.name             = 'fb_ios_embedded'
-  s.version          = '0.3.0'
+  s.version          = '0.3.1'
   s.summary          = 'Firebird 5 embedded engine for iOS (Flutter plugin).'
   s.description      = <<-DESC
 Firebird 5 embedded database engine packaged as native iOS frameworks of a
