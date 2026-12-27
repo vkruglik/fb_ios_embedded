@@ -1,8 +1,8 @@
 # fb_ios_embedded
 
-The embedded Firebird 5 database engine for Flutter apps on iOS. The engine
-runs inside your app process, with no server and no network: a database is
-a file in the app container.
+**Firebird SQL 5 Embedded for iOS**: the embedded Firebird 5 database engine
+for Flutter apps on iPhone. The engine runs inside your app process, with no
+server and no network: a database is a file in the app container.
 
 The package is the iOS counterpart of
 [`fb_5_embedded`](https://github.com/hipercompl/fb_5_embedded) for Android
@@ -12,15 +12,22 @@ driver.
 - Firebird **5.0.4** and ICU **71.1**, as signed `.xcframework`s for
   `arm64` devices, with a minimum of iOS 15.0.
 - The `UNICODE` / `UNICODE_CI` collations work (ICU is included).
+- Works in builds signed for distribution: verified through TestFlight,
+  and used by an app that has passed App Store review.
 - No native code of its own: a Dart library (`dart:ffi`) plus a podspec that
   embeds the frameworks.
+- Not tied to Flutter at the native level: the same frameworks, attached to
+  every [GitHub release](https://github.com/vkruglik/fb_ios_embedded/releases),
+  can be embedded into any iOS app that loads `libfbclient` itself (see
+  [Building the binaries](#building-the-binaries)).
 
 **Verified on** iPhone 17 Pro Max, iOS 27.2.1, Xcode 27.2, Flutter 3.47.8,
 fbdb 1.8.1. The checks were: fresh install, database creation, reads and
 writes, `UNICODE_CI` on Cyrillic text, restarting the app, reinstalling
 over the old version (new bundle and container paths), deleting and
 reinstalling, airplane mode, 2.5 minutes in the background with an open
-connection, and a release build launched without the cable.
+connection, a release build launched without the cable, and a build
+distributed through TestFlight.
 
 The iOS simulator is not supported by the prebuilt binaries: they contain
 the device slice only. See [Building the binaries](#building-the-binaries)
@@ -128,9 +135,9 @@ data set (`ICU_DATA_FILTER_FILE`); that is not done here.
 The binaries in this package are built by the script in
 [`firebird-ios-build/`](https://github.com/vkruglik/fb_ios_embedded/blob/main/firebird-ios-build/README.md)
 of the repository,
-from the unmodified Firebird `v5.0.4` sources plus three small patches. The
+from the unmodified Firebird `v5.0.4` sources plus four small patches. The
 same script builds the simulator slice (`FB_IOS_SIM=1`) and other `5.0.x`
-tags.
+tags. GitHub Actions builds the binaries of every release from source.
 
 ## License
 

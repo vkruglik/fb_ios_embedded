@@ -1,27 +1,101 @@
 diff --git a/src/isql/isql.epp b/src/isql/isql.epp
-index a0cc2f240e..2790ea8a86 100644
+index a0cc2f2..b702ab7 100644
 --- a/src/isql/isql.epp
 +++ b/src/isql/isql.epp
-@@ -4158,7 +4158,12 @@ static processing_state copy_table(TEXT* source,
- 			altdb = otherdb;
- 		TEXT cmd[MAXPATHLEN * 2 + 20];
- 		sprintf(cmd, "isql -q %s -i %s", altdb, ftmp.c_str());
+@@ -2623,6 +2623,13 @@ static processing_state add_row(TEXT* tabname)
+ 
+ 					if (!strcmp(cmd, "EDIT")) // If edit, we edit a temp file.
+ 					{
 +#ifdef IOS
-+		// iOS: system() is unavailable in the SDK, so a second isql cannot be run.
-+		if (true)
++						// iOS: no external editor can be run (see gds__edit), and
++						// loading the untouched temp file would store an empty blob.
++						STDERROUT("EDIT is not supported on iOS");
++						done = true;
++						break;
 +#else
- 		if (system(cmd))
+ 						const PathName ftmp = TempFile::create(SCRATCH);
+ 						if (ftmp.empty())
+ 							res = 0;
+@@ -2634,6 +2641,7 @@ static processing_state add_row(TEXT* tabname)
+ 							unlink(ftmp.c_str());
+ 							res = succeeded();
+ 						}
 +#endif
- 		{
- 			IUTILS_msg_get(COPY_ERR, errbuf, SafeArg() << destination << altdb);
- 			STDERROUT(errbuf);
-@@ -4920,7 +4925,13 @@ static processing_state escape(const TEXT* cmd)
+ 					}
+ 					else	// Otherwise just load the named file
+ 					{
+@@ -2991,6 +2999,11 @@ static processing_state blobedit(const TEXT* action, const TEXT* const* cmd)
+ 	processing_state rc = SKIP;
+ 	if (!strcmp(action, "BLOBVIEW"))
+ 	{
++#ifdef IOS
++		// iOS: no external editor can be run (see gds__edit) to show the blob.
++		STDERROUT("BLOBVIEW is not supported on iOS");
++		rc = ps_ERR;
++#else
+ 		Firebird::UtilInterfacePtr utl;
+ 		PathName tmpf = TempFile::create(fbStatus, "blob");
+ 		if (ISQL_errmsg(fbStatus))
+@@ -3004,6 +3017,7 @@ static processing_state blobedit(const TEXT* action, const TEXT* const* cmd)
+ 			gds__edit(filename, 0);
+ 
+ 		unlink(filename);
++#endif
+ 	}
+ 	else if ((!strcmp(action, "BLOBDUMP")) && (*cmd[2]))
+ 	{
+@@ -4087,6 +4101,13 @@ static processing_state copy_table(TEXT* source,
+ 
+ 	TEXT errbuf[MSG_LENGTH];
+ 
++#ifdef IOS
++	// iOS: system() is unavailable in the SDK, so a second isql cannot be run;
++	// fail before creating the temp file and extracting the table.
++	const TEXT* const altdb = *otherdb ? otherdb : isqlGlob.global_Db_name;
++	IUTILS_msg_get(COPY_ERR, errbuf, SafeArg() << destination << altdb);
++	STDERROUT(errbuf);
++#else
+ 	// Call list_table with a temporary file, then hand that file to a
+ 	// new version of isql
+ 
+@@ -4167,6 +4188,7 @@ static processing_state copy_table(TEXT* source,
+ 
+ 	unlink(ftmp.c_str());
+ 	isqlGlob.Out = holdout;
++#endif
+ 
+ 	return (SKIP);
+ }
+@@ -4705,6 +4727,13 @@ static processing_state edit(const TEXT* const* cmd)
+  *
+  **************************************/
+ 
++#ifdef IOS
++	// iOS: no external editor can be run (see gds__edit), so EDIT would
++	// execute the session or the file without the user seeing them.
++	FB_UNUSED_VAR(cmd);
++	STDERROUT("EDIT is not supported on iOS");
++	return ps_ERR;
++#else
+ 	// Set up editing command for shell
+ 
+ 	const TEXT* file = cmd[1];
+@@ -4775,6 +4804,7 @@ static processing_state edit(const TEXT* const* cmd)
+ 	}
+ 
+ 	return rc;
++#endif
+ }
+ 
+ 
+@@ -4920,7 +4950,14 @@ static processing_state escape(const TEXT* cmd)
  	if (!*shellcmd)
  		shellcmd = emptyCmd;
  
 +#ifdef IOS
 +	// iOS: system() is unavailable in the SDK, so no shell can be started.
 +	FB_UNUSED_VAR(shellcmd);
++	STDERROUT("SHELL is not supported on iOS");
 +	const int rc = -1;
 +#else
  	const int rc = system(shellcmd);
@@ -30,23 +104,25 @@ index a0cc2f240e..2790ea8a86 100644
  #ifdef WIN_NT
  	// If we are reading from the temp file, restore the read position because
 diff --git a/src/jrd/replication/Utils.cpp b/src/jrd/replication/Utils.cpp
-index 7f9ff6fe85..3884567629 100644
+index 7f9ff6f..2048eb8 100644
 --- a/src/jrd/replication/Utils.cpp
 +++ b/src/jrd/replication/Utils.cpp
-@@ -251,6 +251,11 @@ namespace Replication
+@@ -251,6 +251,13 @@ namespace Replication
  		DWORD exitCode = 0;
  		GetExitCodeProcess(seInfo.hProcess, &exitCode);
  		return (int) exitCode;
 +#elif defined(IOS)
 +		// iOS: system() is unavailable in the SDK; replication journal archive
-+		// commands are not run and fail like a command that did not succeed.
++		// commands are not run and fail like a command that could not be
++		// started. errno is set so that the caller does not log a stale code.
 +		(void) command;
++		errno = ENOSYS;
 +		return -1;
  #else
  		return system(command.c_str());
  #endif
 diff --git a/src/yvalve/utl.cpp b/src/yvalve/utl.cpp
-index 00985d616b..31d6194a32 100644
+index 00985d6..cfb67f3 100644
 --- a/src/yvalve/utl.cpp
 +++ b/src/yvalve/utl.cpp
 @@ -1820,7 +1820,12 @@ int API_ROUTINE gds__edit(const TEXT* file_name, USHORT /*type*/)

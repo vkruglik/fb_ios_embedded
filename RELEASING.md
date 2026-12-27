@@ -17,7 +17,18 @@ The binaries are never committed to git. A release goes like this:
    firebird-ios-build/install_into_plugin.sh fb_ios_embedded-binaries-v<version>.zip .
    ```
 
-4. Run the example on a device: `cd example && flutter run -d <device>`,
-   then Paths → Deploy → Create database → Write/read → Collation.
-5. `dart pub publish --dry-run`, then `dart pub publish`. `.pubignore` lets
-   the binaries into the package while `.gitignore` keeps them out of git.
+4. Run the example on a device: `cd example && flutter run -d <device> --release`
+   (a release run needs no VM service connection), then Paths → Deploy →
+   Create database → Write/read → Collation.
+5. Clean up before publishing — both would otherwise go into the package or
+   trigger a warning:
+
+   ```bash
+   rm fb_ios_embedded-binaries-v<version>.zip fb_ios_embedded-binaries-v<version>.zip.sha256
+   git checkout -- example/ios/Runner.xcodeproj/project.pbxproj   # Flutter adds its Swift packages on run
+   git status --short                                             # must print nothing
+   ```
+
+6. `dart pub publish --dry-run` (expect 0 warnings and about 19 MB), then
+   `dart pub publish`. `.pubignore` lets the binaries into the package while
+   `.gitignore` keeps them out of git.
