@@ -1,0 +1,20 @@
+title: "fb_ios_embedded: Firebird SQL 5 Embedded for iOS"
+description: >-
+  The Firebird 5 embedded database engine for iPhone: Firebird 5.0.4 and
+  ICU as signed xcframeworks, a build script, and a Flutter plugin for the
+  fbdb driver.
+url: "https://vkruglik.github.io"
+baseurl: "/fb_ios_embedded"
+lang: en
+theme: jekyll-theme-minimal
+plugins:
+  - jekyll-seo-tag
+  - jekyll-sitemap
+github:
+  is_project_page: true
+# Site verification codes for Google Search Console and Bing Webmaster
+# Tools (the "HTML tag" method; only the content="..." value).
+# webmaster_verifications:
+#   google: XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX
+#   bing: XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX
+#   yandex: XXXXXXXXXXXXXXXX
