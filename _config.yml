@@ -14,7 +14,7 @@ github:
   is_project_page: true
 # Site verification codes for Google Search Console and Bing Webmaster
 # Tools (the "HTML tag" method; only the content="..." value).
-# webmaster_verifications:
-#   google: XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX
+webmaster_verifications:
+  google: kzZJrf8yXfr-CLzvfk-jVVS173Rk8qdDmSkZHN1jz38
 #   bing: XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX
 #   yandex: XXXXXXXXXXXXXXXX
