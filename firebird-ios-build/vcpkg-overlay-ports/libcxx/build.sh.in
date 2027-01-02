@@ -1,0 +1,35 @@
+#!/usr/bin/env bash
+# Configured by portfile.cmake. Builds libc++.a (with libc++abi merged in) for
+# the iOS SDK "@VCPKG_OSX_SYSROOT@".
+set -euo pipefail
+
+SOURCE_PATH="@SOURCE_PATH@"
+INSTALL_PREFIX="@INSTALL_PREFIX@"
+
+# The caller exports the macOS SDK and CMake would read the deployment target
+# of macOS: either one next to the iOS flag below is an error for clang.
+SDK="$(xcrun --sdk @VCPKG_OSX_SYSROOT@ --show-sdk-path)"
+export SDKROOT="$SDK"
+unset MACOSX_DEPLOYMENT_TARGET IPHONEOS_DEPLOYMENT_TARGET
+
+# No CMAKE_SYSTEM_NAME=iOS: that turns on LLVM's cross-compiling mode, which
+# wants a second, native build. Only two static libraries are built here, so the
+# iOS target is given through the compiler flags.
+FLAGS="-arch arm64 -isysroot $SDK @IOS_MIN_FLAG@"
+
+cmake -G Ninja -S "$SOURCE_PATH/llvm" \
+	-DCMAKE_INSTALL_PREFIX="$INSTALL_PREFIX" \
+	-DCMAKE_BUILD_TYPE=Release \
+	-DCMAKE_C_COMPILER="$(xcrun --sdk @VCPKG_OSX_SYSROOT@ -find clang)" \
+	-DCMAKE_CXX_COMPILER="$(xcrun --sdk @VCPKG_OSX_SYSROOT@ -find clang++)" \
+	-DCMAKE_OSX_SYSROOT="$SDK" \
+	-DCMAKE_OSX_ARCHITECTURES=arm64 \
+	-DCMAKE_C_FLAGS="$FLAGS" \
+	-DCMAKE_CXX_FLAGS="$FLAGS" \
+	-DLLVM_ENABLE_PROJECTS="libcxx;libcxxabi" \
+	-DLIBCXX_ENABLE_SHARED=false \
+	-DLIBCXX_ENABLE_STATIC_ABI_LIBRARY=true \
+	-DLIBCXXABI_ENABLE_SHARED=false
+
+ninja cxx cxxabi
+ninja install-cxx install-cxxabi

@@ -3,9 +3,8 @@
 # Adapted from vcpkg-custom/triplets/fb-arm64-osx.cmake of FirebirdSQL/firebird:
 # the same structure, with the system changed to an iOS device.
 #
-# Only icu is installed through this triplet (vcpkg classic mode, see
-# build_firebird_ios.sh). The libcxx port from vcpkg.json is neither needed
-# nor installed for iOS: the iOS SDK libc++ is used (see make.ios.arm64).
+# icu and libcxx are installed through this triplet (vcpkg classic mode, see
+# build_firebird_ios.sh), both from vcpkg-overlay-ports of this kit.
 
 set(VCPKG_TARGET_ARCHITECTURE arm64)
 set(VCPKG_CRT_LINKAGE dynamic)

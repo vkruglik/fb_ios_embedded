@@ -6,10 +6,12 @@
 #
 # What matters here and why:
 #  1. On Darwin, configure.ac:713-718 unconditionally adds to CXXFLAGS/LDFLAGS
-#     the libc++ of the *macOS* vcpkg triplet (fb-arm64-osx). For the iOS phase
-#     that is wrong (macOS libc++ in an iOS binary), so those tokens are
-#     filtered out of AC_CFLAGS/AC_CXXFLAGS/AC_LDFLAGS below and the iOS SDK
-#     libc++ is used.
+#     the static libc++ of the *macOS* vcpkg triplet (fb-arm64-osx). For the
+#     iOS phase those tokens are replaced with the same library built for iOS
+#     (vcpkg-overlay-ports/libcxx). Do NOT fall back to the libc++ of the iOS
+#     SDK: Firebird replaces the global operator new/delete, the functions
+#     inside the system libc++.dylib do not use the replacement, and memory
+#     allocated on one side and freed on the other crashes the process.
 #  2. Makefile.in:392: cross2 makes autoconfig.h a symlink to
 #     src/include/cross/$(CROSS_CONFIG). build_firebird_ios.sh generates the
 #     ios.arm64 file from the autoconfig.auto of the native configure.
@@ -50,6 +52,8 @@ IOS_TRIPLET        := fb-arm64-ios-simulator
 VCPKG_IOS_INSTALLED := $(ROOT)/vcpkg_installed_ios/$(IOS_TRIPLET)
 CROSS_FLAGS        := -I$(ROOT)/gen/cross-sim -I$(VCPKG_IOS_INSTALLED)/include
 export CROSS_FLAGS
+# read by ios-tools/ios-clang++: the headers of the static libc++ (item 1)
+export IOS_LIBCXX := $(VCPKG_IOS_INSTALLED)
 
 .PHONY: prerequisites
 prerequisites: $(ROOT)/gen/cross-sim/unicode
@@ -68,11 +72,14 @@ $(ROOT)/gen/cross-sim/unicode:
 	mkdir -p $(ROOT)/gen/cross-sim
 	ln -s $(VCPKG_IOS_INSTALLED)/include/unicode $(ROOT)/gen/cross-sim/unicode
 
-# ---- item 1: drop the macOS vcpkg libc++ from the flags set by configure ---
+# ---- item 1: the iOS static libc++ instead of the macOS one from configure ---
+# The headers come from the compiler wrapper, so that the libraries in extern/
+# (re2, abseil, libcds), which do not take AC_CXXFLAGS, get the same ones.
 OSX_VCPKG := $(firstword $(wildcard $(ROOT)/vcpkg_installed/fb-*-osx))
 AC_CFLAGS   := $(filter-out -I$(OSX_VCPKG)/include,$(AC_CFLAGS))
 AC_CXXFLAGS := $(filter-out -nostdinc++ -isystem $(OSX_VCPKG)/include/c++/v1 -I$(OSX_VCPKG)/include,$(AC_CXXFLAGS))
-AC_LDFLAGS  := $(filter-out -nostdlib++ -stdlib=libc++ -L$(OSX_VCPKG)/lib -lc++,$(AC_LDFLAGS))
+AC_LDFLAGS  := $(filter-out -nostdlib++ -stdlib=libc++ -L$(OSX_VCPKG)/lib -lc++,$(AC_LDFLAGS)) \
+	-nostdlib++ $(IOS_LIBCXX)/lib/libc++.a
 
 # ---- shared with darwin.defaults (PLATFORM_PATH, link style, Apple frameworks) --
 include $(ROOT)/gen/darwin.defaults

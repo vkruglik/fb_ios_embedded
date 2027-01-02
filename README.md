@@ -9,7 +9,7 @@ The package is the iOS counterpart of
 and is meant to be used with the [`fbdb`](https://pub.dev/packages/fbdb)
 driver.
 
-- Firebird **5.0.4** and ICU **71.1**, as signed `.xcframework`s for
+- Firebird **5.0.5** and ICU **71.1**, as signed `.xcframework`s for
   `arm64` devices, with a minimum of iOS 15.0.
 - The `UNICODE` / `UNICODE_CI` collations work (ICU is included).
 - Works in builds signed for distribution: verified through TestFlight,
@@ -21,13 +21,19 @@ driver.
   can be embedded into any iOS app that loads `libfbclient` itself (see
   [Building the binaries](#building-the-binaries)).
 
-**Verified on** iPhone 17 Pro Max, iOS 27.2.1, Xcode 27.2, Flutter 3.47.8,
-fbdb 1.8.1. The checks were: fresh install, database creation, reads and
-writes, `UNICODE_CI` on Cyrillic text, restarting the app, reinstalling
-over the old version (new bundle and container paths), deleting and
-reinstalling, airplane mode, 2.5 minutes in the background with an open
-connection, a release build launched without the cable, and a build
-distributed through TestFlight.
+**Verified on** iPhone 17 Pro Max:
+
+- Firebird 5.0.5 (this release): iOS 27.3.1, fbdb 1.9.1, in a real app
+  updated over its previous version. Opening existing databases, reads and
+  writes, copying and restoring databases, and repeated detaches after
+  `SIMILAR TO` queries.
+- Firebird 5.0.4 (0.3.1 and earlier): iOS 27.2.1, Xcode 27.2, Flutter 3.47.8,
+  fbdb 1.8.1. Fresh install, database creation, reads and writes,
+  `UNICODE_CI` on Cyrillic text, restarting the app, reinstalling over the
+  old version (new bundle and container paths), deleting and reinstalling,
+  airplane mode, 2.5 minutes in the background with an open connection, a
+  release build launched without the cable, and builds distributed through
+  TestFlight and the App Store.
 
 The iOS simulator is not supported by the prebuilt binaries: they contain
 the device slice only. See [Building the binaries](#building-the-binaries)
@@ -37,7 +43,7 @@ for a simulator slice.
 
 ```yaml
 dependencies:
-  fb_ios_embedded: ^0.3.1
+  fb_ios_embedded: ^0.3.2
   fbdb: ^1.8.1
 ```
 
@@ -95,7 +101,7 @@ iOS differs from Android in ways that shape the whole package.
 | Engine libraries | copied from assets to a private directory and loaded from there | **stay in the app bundle** (`<App>.app/Frameworks/*.framework`) and are signed with the app; iOS does not run code that appears after installation |
 | Data (`firebird.msg`, `security5.fdb`) | copied once | copied on first launch and again **whenever the bundle path changes** (update or reinstall); the `.deployed_from` marker stores the path |
 | Configuration | taken from assets as is | **generated on every launch**: `firebird.conf`, `plugins.conf` with absolute `Module = …/FirebirdEngine.framework/FirebirdEngine`, and `intl/fbintl.conf` |
-| ICU | loaded by name | Firebird on Darwin loads `lib/libicuuc.<maj>.<min>.dylib` **relative to the working directory**, so the package creates symlinks in `$FIREBIRD/lib/` to the `ICU*.framework` binaries and changes the working directory to `$FIREBIRD` |
+| ICU | loaded by name | loaded from `$FIREBIRD/lib/libicuuc.<maj>.<min>.dylib` by an **absolute path** (stock Firebird on Darwin uses a relative one, which an app signed for distribution may not load); the package creates symlinks there to the `ICU*.framework` binaries |
 | Client library for fbdb | `libfbclient.so` by name | **`getFbClientPath()`** → `…/Frameworks/Firebird.framework/Firebird`, passed to fbdb explicitly |
 
 Each library is a separate framework: App Store Connect rejects loose
@@ -118,7 +124,7 @@ Simulators → Open Console, filtered by your process.
 | `DynamicLibrary.open` fails with `code signature invalid` / `not valid for use in process` | a framework was not signed when embedded; check that the pod frameworks are embedded and signed |
 | `Library not loaded: @rpath/ICUdata.framework/ICUdata` | an inter-library reference was not rewritten; check the binary with `otool -L` |
 | `incompatible platform` / `built for macOS` | a wrong slice; check with `vtool -show-build` |
-| the engine works but `UNICODE_CI` does not; `failed to load UC icu module` in the console | ICU could not be loaded through the working directory and the symlinks; see the ICU section of the build README |
+| the engine works but `UNICODE_CI` does not; `failed to load UC icu module` in the console | ICU could not be loaded through the symlinks in `$FIREBIRD/lib/`; see the ICU section of the build README |
 | an error about `Srp` / `AuthServer` on attach | an authentication plugin is missing; check `FirebirdSrp.xcframework` and `assets/fb/plugin_frameworks.txt` |
 | an I/O error on a lock file | `FIREBIRD_LOCK` / `FIREBIRD_TMP` point outside the sandbox; check `describeSetup()` |
 | after adding or removing frameworks the app does not see them | `vendored_frameworks` is a glob expanded at `pod install`; run `pod install` again |
@@ -135,7 +141,7 @@ data set (`ICU_DATA_FILTER_FILE`); that is not done here.
 The binaries in this package are built by the script in
 [`firebird-ios-build/`](https://github.com/vkruglik/fb_ios_embedded/blob/main/firebird-ios-build/README.md)
 of the repository,
-from the unmodified Firebird `v5.0.4` sources plus four small patches. The
+from the unmodified Firebird `v5.0.5` sources plus four small patches. The
 same script builds the simulator slice (`FB_IOS_SIM=1`) and other `5.0.x`
 tags. GitHub Actions builds the binaries of every release from source.
 
@@ -145,7 +151,7 @@ The package's own code is MIT-licensed (see
 [`LICENSE`](https://github.com/vkruglik/fb_ios_embedded/blob/main/LICENSE)). The
 bundled Firebird and ICU binaries remain under their own licenses
 (InterBase Public License 1.0, Initial Developer's Public License 1.0,
-Unicode License and others): see
+Unicode License, Apache License 2.0 and others): see
 [`THIRD_PARTY_NOTICES.md`](https://github.com/vkruglik/fb_ios_embedded/blob/main/THIRD_PARTY_NOTICES.md)
 and [`licenses/`](https://github.com/vkruglik/fb_ios_embedded/tree/main/licenses).
 

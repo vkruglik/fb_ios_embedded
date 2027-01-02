@@ -9,7 +9,7 @@ on:
   workflow_dispatch:
 
 env:
-  FIREBIRD_TAG: v5.0.4
+  FIREBIRD_TAG: v5.0.5
   FB_IOS_MIN: '15.0'
 
 defaults:
@@ -29,14 +29,13 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          # The binaries are verified with Xcode 27.2, which GitHub provides
-          # only on the xcode-27 image (macOS 27, public preview as of
-          # November 2026). This entry makes the release.
+          # Xcode 27.x is only on the xcode-27 image (macOS 27). 27.2 is the
+          # newest final version there; 27.3 is a release candidate as of
+          # December 2026. This entry makes the release.
           - runner: xcode-27
             xcode: '27.2'
             release: true
-          # macOS 26 host with Xcode 26.6: a reference build on the host OS
-          # the binaries were verified on.
+          # macOS 26 host with Xcode 26.6: a reference build.
           - runner: macos-26
             xcode: '26.6'
             release: false
@@ -51,10 +50,11 @@ jobs:
       - name: Build tools
         run: |
           brew install automake autoconf-archive libtool ninja pkg-config cmake
-          # The host libcxx that Firebird's configure builds through vcpkg
-          # (LLVM 13) runs utils/merge_archives.py, which imports distutils,
-          # removed in Python 3.12. CMake picks the runner's Homebrew Python
-          # (3.15); setuptools provides distutils for it.
+          # Firebird's configure builds the host libcxx (LLVM 13) through
+          # vcpkg. Its utils/merge_archives.py imports distutils, removed in
+          # Python 3.12. CMake picks the runner's Homebrew Python (3.15);
+          # setuptools provides distutils for it. The libcxx for iOS does not
+          # need this.
           python3 -m pip install --quiet --break-system-packages setuptools
           python3 -c 'import sys, distutils.spawn; print("Python", sys.version.split()[0], "distutils:", distutils.__file__)'
           sw_vers; xcodebuild -version; cmake --version | head -n1

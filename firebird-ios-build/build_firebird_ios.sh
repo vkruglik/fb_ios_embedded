@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# build_firebird_ios.sh  —  firebird-ios-build v3
+# build_firebird_ios.sh  —  firebird-ios-build v4
 #
 # Cross-builds the Firebird 5 embedded engine for iOS and packages it as a set
 # of .xcframeworks (one framework per library, as iOS and App Store Connect
@@ -21,7 +21,8 @@
 #     FB_IOS_SIM=1        also build the iOS simulator slice (off by default)
 #     FB_IOS_MIN=15.0     minimum iOS (must match the plugin's podspec; 15.0 is the Flutter 3.47 minimum)
 #     FB_IOS_OUT=<dir>    output directory (default <repo>/ios-out)
-#     FB_SKIP_VCPKG=1     do not reinstall ICU through vcpkg (repeated runs)
+#     FB_SKIP_VCPKG=1     do not ask vcpkg about ICU and libc++ that are already
+#                         installed (repeated runs); what is missing is built
 #     FB_SKIP_BUILD=1     skip configure and make, only collect, check and package
 #
 set -euo pipefail
@@ -72,12 +73,12 @@ for p in "$SCRIPT_DIR"/patches/*.patch; do
   elif git apply --check "$p" >/dev/null 2>&1; then
     git apply "$p" && echo "  applied: $(basename "$p")"
   else
-    die "patch $(basename "$p") does not apply to these sources (a tag other than v5.0.4?). Review the patch and apply it by hand."
+    die "patch $(basename "$p") does not apply to these sources (a tag other than v5.0.4 and v5.0.5?). Review the patch and apply it by hand."
   fi
 done
 
 # ---------------------------------------------------------------------------
-log "1. vcpkg: ICU for iOS (icu only, classic mode; the manifest's libcxx is not needed for iOS)"
+log "1. vcpkg: ICU and the static libc++ for iOS (classic mode)"
 [ -x ./vcpkg/vcpkg ] || ./vcpkg/bootstrap-vcpkg.sh -disableMetrics
 # vcpkg 2023-08-09 (pinned by Firebird v5.0.4):
 #  - VCPKG_FEATURE_FLAGS=-manifests no longer turns manifest mode off: seeing
@@ -92,19 +93,49 @@ log "1. vcpkg: ICU for iOS (icu only, classic mode; the manifest's libcxx is not
 #  - A separate install root, vcpkg_installed_ios: the manifest mode that
 #    configure runs for the host build (fb-arm64-osx) may remove from the shared
 #    vcpkg_installed everything that is not in the manifest.
+#  - libcxx is Firebird's own static libc++ 13.0.1, built here with the iOS SDK
+#    (vcpkg-overlay-ports/libcxx). Firebird does not work reliably with the
+#    system libc++.dylib; the reason is in make.ios.arm64, item 1.
 ICU_ROOT="$FB_ROOT/vcpkg_installed_ios"
-vcpkg_icu () {   # $1 = triplet
-  if [ "${FB_SKIP_VCPKG:-0}" = "1" ] && [ -d "$ICU_ROOT/$1/lib" ]; then
-    echo "  skipped ($1 already installed)"; return
+vcpkg_ios () {   # $1 = port, $2 = triplet, $3 = a file the port installs
+  if [ "${FB_SKIP_VCPKG:-0}" = "1" ] && [ -e "$ICU_ROOT/$2/$3" ]; then
+    echo "  skipped ($1:$2 already installed)"; return
   fi
-  (cd "$FB_ROOT/.." && "$FB_ROOT/vcpkg/vcpkg" install "icu:$1" \
-      --vcpkg-root="$FB_ROOT/vcpkg" \
-      --overlay-ports="$SCRIPT_DIR/vcpkg-overlay-ports" \
-      --overlay-triplets="$FB_ROOT/vcpkg-custom/triplets" \
-      --x-install-root="$ICU_ROOT")
+  # GitHub drops long downloads now and then (the LLVM sources are over
+  # 100 MB), and vcpkg does not resume them, hence the attempts.
+  local try
+  for try in 1 2 3; do
+    if (cd "$FB_ROOT/.." && "$FB_ROOT/vcpkg/vcpkg" install "$1:$2" \
+        --vcpkg-root="$FB_ROOT/vcpkg" \
+        --overlay-ports="$SCRIPT_DIR/vcpkg-overlay-ports" \
+        --overlay-triplets="$FB_ROOT/vcpkg-custom/triplets" \
+        --x-install-root="$ICU_ROOT"); then
+      [ -e "$ICU_ROOT/$2/$3" ] || die "vcpkg installed $1:$2, but there is no $ICU_ROOT/$2/$3"
+      return
+    fi
+    echo "  attempt $try of 3 to install $1:$2 failed"
+  done
+  die "vcpkg could not install $1:$2. The logs are in vcpkg/buildtrees/$1/*.log"
 }
-vcpkg_icu fb-arm64-ios
-[ "${FB_IOS_SIM:-0}" = "1" ] && vcpkg_icu fb-arm64-ios-simulator
+vcpkg_slice () {   # $1 = triplet
+  vcpkg_ios icu    "$1" include/unicode/uversion.h
+  vcpkg_ios libcxx "$1" lib/libc++.a
+}
+vcpkg_slice fb-arm64-ios
+if [ "${FB_IOS_SIM:-0}" = "1" ]; then vcpkg_slice fb-arm64-ios-simulator; fi
+
+# ---------------------------------------------------------------------------
+# Every Firebird library must carry its own libc++ (make.ios.arm64, item 1).
+# The output goes to variables: with pipefail, "nm | grep -q" fails when grep
+# closes the pipe early.
+check_libcxx () {   # $1 = library
+  local deps syms
+  deps="$(otool -L "$1")"
+  syms="$(nm -g "$1")"
+  case "$deps" in *"/usr/lib/libc++"*) die "$1 is linked with the system libc++: it would crash in operator delete (see make.ios.arm64, item 1)" ;; esac
+  case "$syms" in *___ulock_*) die "$1 uses the private __ulock_* functions: the App Store rejects them (see vcpkg-overlay-ports/libcxx)" ;; esac
+  case "$syms" in *__ZNSt3__1*) die "$1 exports or imports functions of libc++: dyld may bind them to the system one" ;; esac
+}
 
 # ---------------------------------------------------------------------------
 # One cross build: $1 = platform file name (ios.arm64 | ios.arm64.sim),
@@ -121,11 +152,12 @@ build_slice () {
   log "2. [$LABEL] configure (--with-cross-build=$CROSS): like the Android CI job, plus builtin tommath/tomcrypt like the macOS job"
   make distclean >/dev/null 2>&1 || true
   rm -rf gen temp src/include/gen/autoconfig.h
-  # distclean leaves the objects of the builtin tommath/tomcrypt in extern/
-  # (libtool builds them inside the tree), so foreign .o/.lo/.la from a
-  # previous run would remain.
-  find extern/libtommath extern/libtomcrypt \( -name "*.o" -o -name "*.lo" -o -name "*.la" \) -delete
-  rm -rf extern/libtommath/.libs extern/libtomcrypt/.libs
+  # distclean leaves in extern/ what is built inside the tree: tommath and
+  # tomcrypt, but also re2, libcds and int128. make does not notice a change of
+  # compiler flags, so a repeated run would link objects compiled with other
+  # C++ headers. Everything in extern/ that is not in git is build output.
+  git clean -fdxq -- extern
+  [ -z "$(find extern -name '*.o' -print -quit)" ] || die "old objects remain in extern/: use a fresh checkout"
   ./autogen.sh --prefix=/opt/firebird --enable-binreloc \
       --with-builtin-tommath --with-builtin-tomcrypt \
       --without-editline \
@@ -226,8 +258,9 @@ build_slice () {
     if otool -L "$f" | tail -n +2 | grep -qE '/opt/homebrew|/usr/local/|/opt/firebird|/Users/'; then
       otool -L "$f"; die "$f refers to paths of the build machine"
     fi
+    case "$(basename "$f")" in libicu*) ;; *) check_libcxx "$f" ;; esac
   done
-  echo "  all libraries of the $LABEL slice: arm64, platform $want, clean dependencies"
+  echo "  all libraries of the $LABEL slice: arm64, platform $want, clean dependencies, own libc++"
 }
 
 build_slice ios.arm64 device fb-arm64-ios

@@ -9,7 +9,7 @@
 # the one GitHub publishes, and the file is extracted without installing.
 #
 # Usage: fetch_firebird_msg.sh <version> <destination file>
-#   fetch_firebird_msg.sh 5.0.4 ~/fb/firebird.msg
+#   fetch_firebird_msg.sh 5.0.5 ~/fb/firebird.msg
 #
 # GITHUB_TOKEN, if set, authenticates the release lookup: anonymous calls to
 # the GitHub API from shared CI runners are rate-limited and get HTTP 403.

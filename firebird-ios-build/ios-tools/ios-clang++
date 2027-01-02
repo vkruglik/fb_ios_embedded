@@ -3,4 +3,8 @@
 # AT THE END: clang uses the last -isysroot, which overrides the macOS SDK that
 # CMake (libcds) and make add on their own. The values come from
 # builds/posix/make.ios.arm64(.sim).
-exec "${IOS_REAL_CXX:?}" "$@" -arch arm64 -isysroot "${IOS_SDK:?}" ${IOS_VERSION_MIN_FLAG:?}
+#
+# IOS_LIBCXX: the headers of the static libc++ that the libraries are linked
+# with, instead of those of the SDK. All C++ code must see the same ones.
+exec "${IOS_REAL_CXX:?}" "$@" -arch arm64 -isysroot "${IOS_SDK:?}" ${IOS_VERSION_MIN_FLAG:?} \
+	-nostdinc++ -isystem "${IOS_LIBCXX:?}/include/c++/v1"

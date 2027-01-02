@@ -1,0 +1,8 @@
+{
+  "name": "libcxx",
+  "version-string": "13.0.1",
+  "description": "LLVM libc++ with libc++abi, one static library for iOS",
+  "homepage": "https://libcxx.llvm.org/",
+  "license": "Apache-2.0 WITH LLVM-exception",
+  "supports": "ios"
+}

@@ -1,3 +1,16 @@
+## 0.3.2
+
+- **Fix for a crash after `SIMILAR TO`.** The process could crash with
+  `SIGSEGV` in `operator delete` when a statement with `SIMILAR TO` was
+  released: on detach, or when the statement cache was full. The Firebird
+  libraries are now linked with their own static libc++ 13.0.1, as in the
+  official macOS build, instead of the system one. All earlier releases are
+  affected; `LIKE`, `CONTAINING` and `STARTING WITH` are not.
+- **Firebird 5.0.5** (was 5.0.4). The on-disk structure is still 13.1 and ICU
+  is still 71.1: databases created with earlier releases open as they are.
+- The example has a "SIMILAR TO" button: press it, then "Detach", to check
+  the engine for the crash above.
+
 ## 0.3.1
 
 - **Fix for App Store and TestFlight builds.** ICU is loaded by an absolute

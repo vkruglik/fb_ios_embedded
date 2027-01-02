@@ -8,7 +8,7 @@ licenses. The full texts are in [`licenses/`](licenses/).
 
 ## Firebird
 
-Firebird® 5.0.4 — the client library (`Firebird.framework`), the engine
+Firebird® 5.0.5 — the client library (`Firebird.framework`), the engine
 (`FirebirdEngine`), the international character sets (`FirebirdIntl`),
 `FirebirdIbUtil` and the plugins (`FirebirdSrp`, `FirebirdChaCha`,
 `FirebirdLegacyAuth`, `FirebirdLegacyUserManager`, `FirebirdUdrEngine`),
@@ -18,9 +18,9 @@ plus `firebird.msg` and the configuration templates.
 - Initial Developer's Public License 1.0 — [`licenses/Firebird-IDPL-1.0.txt`](licenses/Firebird-IDPL-1.0.txt)
 
 Each Firebird source file states which of the two applies. Source code:
-<https://github.com/FirebirdSQL/firebird>, tag `v5.0.4`.
+<https://github.com/FirebirdSQL/firebird>, tag `v5.0.5`.
 
-**Modifications.** The binaries are built from the unmodified `v5.0.4`
+**Modifications.** The binaries are built from the unmodified `v5.0.5`
 sources plus the patches in `firebird-ios-build/patches/` of this project's
 repository. The patches change these Firebird files and are distributed
 under the license of the file they change:
@@ -30,6 +30,7 @@ under the license of the file they change:
 | `0001-mac_utils-ios.patch` | `src/common/os/darwin/mac_utils.m` | macOS-only `SecTask` API is absent on iOS; an iOS process is always sandboxed |
 | `0002-ios-no-system.patch` | `src/yvalve/utl.cpp`, `src/jrd/replication/Utils.cpp`, `src/isql/isql.epp` | `system()` is unavailable on iOS; the affected commands fail instead |
 | `0003-alloc-traits-libcxx.patch` | `src/common/classes/alloc.h` | `std::allocator_traits` members required by the libc++ of Xcode 27 |
+| `0004-ios-icu-absolute-path.patch` | `src/common/unicode_util.cpp` | ICU is loaded by an absolute path, as an app signed for distribution requires |
 
 ## Libraries built into the Firebird binaries
 
@@ -44,16 +45,16 @@ under the license of the file they change:
 | TTMath (headers) | client and engine | BSD 3-Clause | [`licenses/ttmath-BSD-3-Clause.txt`](licenses/ttmath-BSD-3-Clause.txt) |
 | LibTomMath | client, engine, plugins | public domain | [`licenses/libtommath-public-domain.txt`](licenses/libtommath-public-domain.txt) |
 | LibTomCrypt | client, engine, plugins | public domain or WTFPL | [`licenses/libtomcrypt-public-domain-or-WTFPL.txt`](licenses/libtomcrypt-public-domain-or-WTFPL.txt) |
-
-The C++ standard library is the system libc++ of iOS; nothing from it is
-bundled.
+| LLVM libc++ and libc++abi 13.0.1 (since 0.3.2) | all Firebird libraries | Apache License 2.0 with LLVM Exceptions | [`licenses/libcxx-Apache-2.0-with-LLVM-exception.txt`](licenses/libcxx-Apache-2.0-with-LLVM-exception.txt) |
 
 ## Build tooling
 
 `firebird-ios-build/vcpkg-overlay-ports/icu` is the vcpkg port of ICU 71.1
 (vcpkg git tree `13fe0c90`) with changes for iOS. vcpkg is MIT-licensed:
-`firebird-ios-build/vcpkg-overlay-ports/LICENSE.vcpkg.txt`. The build tooling
-is not part of the published package.
+`firebird-ios-build/vcpkg-overlay-ports/LICENSE.vcpkg.txt`.
+`firebird-ios-build/vcpkg-overlay-ports/libcxx` is the libc++ port from the
+Firebird sources with changes for iOS. The build tooling is not part of the
+published package.
 
 Firebird is a registered trademark of the Firebird Foundation. This project
 is not affiliated with or endorsed by the Firebird Project.

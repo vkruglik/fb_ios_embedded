@@ -107,9 +107,7 @@ diff --git a/src/jrd/replication/Utils.cpp b/src/jrd/replication/Utils.cpp
 index 7f9ff6f..2048eb8 100644
 --- a/src/jrd/replication/Utils.cpp
 +++ b/src/jrd/replication/Utils.cpp
-@@ -251,6 +251,13 @@ namespace Replication
- 		DWORD exitCode = 0;
- 		GetExitCodeProcess(seInfo.hProcess, &exitCode);
+@@ -261,4 +261,11 @@ namespace Replication
  		return (int) exitCode;
 +#elif defined(IOS)
 +		// iOS: system() is unavailable in the SDK; replication journal archive
